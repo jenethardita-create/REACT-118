@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REACT Governance & Quality Dashboard | IS 118 Task 2</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js for crisp spreadsheet-style visualizations -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="min-h-screen py-4 px-3 sm:px-6 lg:px-8 transition-colors duration-200">
+
+  <!-- Top Utility Toolbar (Hidden automatically when Screenshot Mode is toggled on) -->
+  <div id="utilityBar" class="no-screenshot max-w-6xl mx-auto mb-4 bg-slate-900 text-white rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-md">
+    <div class="flex items-center gap-2.5">
+      <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold text-xs border border-emerald-400/30">
+        IS118
+      </span>
+      <div>
+        <p class="text-xs font-semibold tracking-wide text-slate-200">Lab A — Governance & Quality Dashboard Preview</p>
+        <p class="text-[11px] text-slate-400">Aligned with Task 2 (Page 13) • Group: REACT Innovators</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <!-- Period Selector -->
+      <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5">
+        <label for="periodSelect" class="text-[11px] text-slate-400 font-medium">Gate View:</label>
+        <select id="periodSelect" onchange="switchPeriod(this.value)" class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer">
+          <option value="q2w4" class="bg-slate-800" selected>Q2 Week 4 (Nov 16, 2026 — Active CR-01)</option>
+          <option value="q3w2" class="bg-slate-800">Q3 Week 2 (Jan 15, 2027 — Post-Fallback Green)</option>
+        </select>
+      </div>
+
+      <!-- Copy Decision Request Text Button -->
+      <button onclick="copyDecisionText()" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs font-medium px-3 py-1.5 rounded-lg transition cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+        </svg>
+        <span id="copyBtnLabel">Copy Decision Request</span>
+      </button>
+
+      <!-- Screenshot Mode Button -->
+      <button onclick="toggleScreenshotMode()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg shadow transition cursor-pointer">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>Screenshot Mode</span>
+      </button>
+
+      <!-- Edit Dashboard Button -->
+      <button onclick="openEditPanel()" class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg shadow transition cursor-pointer">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+        </svg>
+        <span>Edit Dashboard</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Floating Exit Screenshot Mode Pill (Visible ONLY in Screenshot Mode on hover or top-right subtle corner) -->
+  <div id="exitScreenshotHint" class="hidden fixed bottom-3 right-3 z-50">
+    <button onclick="toggleScreenshotMode()" class="bg-slate-900/85 hover:bg-slate-900 text-white text-[11px] font-medium px-3 py-1.5 rounded-full shadow-lg border border-slate-700 backdrop-blur-sm transition cursor-pointer">
+      Exit Screenshot Mode
+    </button>
+  </div>
+
+  <!-- Admin Edit Panel -->
+  <div id="editPanel" class="hidden fixed inset-0 z-[60] bg-slate-950/50 p-3 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="editPanelTitle">
+    <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+        <div>
+          <h2 id="editPanelTitle" class="text-base font-extrabold text-slate-900">Edit Dashboard</h2>
+          <p class="text-xs text-slate-500">Changes are saved in this browser.</p>
+        </div>
+        <button type="button" onclick="closeEditPanel()" class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Close edit panel">&times;</button>
+      </div>
+
+      <form id="dashboardEditForm" onsubmit="saveDashboardChanges(event)" class="p-5 space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label class="text-xs font-bold text-slate-700">Period
+            <select id="editPeriod" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900">
+              <option value="q2w4">Q2 Week 4</option>
+              <option value="q3w2">Q3 Week 2</option>
+            </select>
+          </label>
+          <label class="text-xs font-bold text-slate-700">Last updated
+            <input id="editTimestamp" type="text" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900">
+          </label>
+        </div>
+
+        <fieldset class="border border-slate-200 rounded-xl p-4">
+          <legend class="px-2 text-xs font-extrabold uppercase tracking-wider text-slate-600">Overall Status</legend>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <label class="text-xs font-bold text-slate-700">RAG status
+              <select id="editRag" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900">
+                <option value="green">Green</option>
+                <option value="amber">Amber</option>
+                <option value="red">Red</option>
+              </select>
+            </label>
+            <label class="text-xs font-bold text-slate-700">RAG label
+              <input id="editRagLabel" type="text" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900">
+            </label>
+            <label class="sm:col-span-2 text-xs font-bold text-slate-700">Status reason
+              <textarea id="editRagReason" rows="2" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"></textarea>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="border border-slate-200 rounded-xl p-4">
+          <legend class="px-2 text-xs font-extrabold uppercase tracking-wider text-slate-600">Key Metrics</legend>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <label class="text-xs font-bold text-slate-700">Telemetry latency
+              <input id="editLatency" type="text" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900">
+            </label>
+            <label class="text-xs font-bold text-slate-700">Field node uptime
+              <input id="editUptime" type="text" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900">
+            </label>
+            <label class="text-xs font-bold text-slate-700">Open defects
+              <input id="editDefects" type="text" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900">
+            </label>
+            <label class="sm:col-span-3 text-xs font-bold text-slate-700">Defect detail
+              <input id="editDefectDetail" type="text" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900">
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="border border-slate-200 rounded-xl p-4">
+          <legend class="px-2 text-xs font-extrabold uppercase tracking-wider text-slate-600">Cost of Quality (₱)</legend>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <label class="text-xs font-bold text-slate-700">Prevention<input id="editCoqPrevention" type="number" min="0" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+            <label class="text-xs font-bold text-slate-700">Appraisal<input id="editCoqAppraisal" type="number" min="0" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+            <label class="text-xs font-bold text-slate-700">Internal Failure<input id="editCoqInternal" type="number" min="0" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+            <label class="text-xs font-bold text-slate-700">External Failure<input id="editCoqExternal" type="number" min="0" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="border border-slate-200 rounded-xl p-4">
+          <legend class="px-2 text-xs font-extrabold uppercase tracking-wider text-slate-600">QA Actual (%)</legend>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <label class="text-xs font-bold text-slate-700">Pre-gate reviews<input id="editQaReviews" type="number" min="0" max="100" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+            <label class="text-xs font-bold text-slate-700">Farmer briefing<input id="editQaFarmers" type="number" min="0" max="100" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+            <label class="text-xs font-bold text-slate-700">QA check-ins<input id="editQaCheckins" type="number" min="0" max="100" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+            <label class="text-xs font-bold text-slate-700">Gate readiness<input id="editQaGate" type="number" min="0" max="100" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+          </div>
+        </fieldset>
+
+        <fieldset class="border border-slate-200 rounded-xl p-4">
+          <legend class="px-2 text-xs font-extrabold uppercase tracking-wider text-slate-600">Decision Request</legend>
+          <div class="space-y-3">
+            <label class="block text-xs font-bold text-slate-700">Title
+              <input id="editDecisionTitle" type="text" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            </label>
+            <label class="block text-xs font-bold text-slate-700">Due date
+              <input id="editDecisionDue" type="text" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            </label>
+            <label class="block text-xs font-bold text-slate-700">Request details
+              <textarea id="editDecisionText" rows="4" class="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
+          <button type="button" onclick="resetDashboardData()" class="rounded-lg border border-rose-300 bg-rose-50 px-4 py-2 text-sm font-bold text-rose-700 hover:bg-rose-100">Reset to Defaults</button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeEditPanel()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">Cancel</button>
+            <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-500">Save Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN EXECUTIVE DASHBOARD CANVAS (CAPTURE THIS AREA FOR TASK 2 PAGE 13) -->
+  <!-- ===================================================================== -->
+  <main id="dashboardCanvas" class="dashboard-canvas max-w-6xl mx-auto bg-white border border-slate-200 rounded-2xl overflow-hidden">
+
+    <!-- 1. EXECUTIVE HEADER BANNER -->
+    <header class="bg-slate-900 text-white px-5 sm:px-7 py-5 border-b border-slate-800">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Left: Project Title & Metadata -->
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold uppercase tracking-wider">
+              Governance &amp; Quality Dashboard
+            </span>
+            <span class="text-xs text-slate-400 font-medium">
+              DOST-Caraga GIA • Budget: ₱1,844,000.00 • Timeline: Aug 2026 – Aug 2027
+            </span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white leading-snug">
+            REACT: Smart Irrigation System for Water-Efficient Rice Farming
+          </h1>
+          <p class="text-xs text-slate-300">
+            Site: <span class="font-semibold text-white">Brgy. Poblacion I, Remedios T. Romualdez (RTR), Agusan del Norte</span> &nbsp;|&nbsp;
+            Group: <span class="font-semibold text-white">REACT Innovators</span> (3rd Yr – EFGVWM1, Caraga State University)
+          </p>
+        </div>
+
+        <!-- Right: Last Updated Timestamp & Overall RAG Status Badge -->
+        <div class="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end justify-between gap-2.5 shrink-0">
+          <!-- Last-Updated Timestamp -->
+          <div class="inline-flex items-center gap-2 bg-slate-800/90 border border-slate-700 rounded-lg px-3 py-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="timestampDisplay" class="text-xs font-semibold text-slate-200">
+              Last Updated: November 16, 2026 | 2:30 PM PST
+            </span>
+          </div>
+
+          <!-- Overall RAG Status Pill -->
+          <div id="overallRagBadge" class="inline-flex items-center gap-2.5 bg-amber-500/15 border border-amber-400/50 rounded-xl px-3.5 py-2">
+            <span id="overallRagDot" class="w-3.5 h-3.5 rounded-full bg-amber-400 ring-4 ring-amber-400/25 shrink-0"></span>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] uppercase tracking-wider font-bold text-amber-200">Overall Project RAG:</span>
+                <span id="overallRagLabel" class="text-xs font-extrabold text-amber-300 tracking-wide">
+                  AMBER — AT RISK (RECOVERABLE)
+                </span>
+              </div>
+              <p id="overallRagReason" class="text-[11px] text-slate-200 leading-tight mt-0.5">
+                Hardware &amp; PostgreSQL on track; rural 4G signal drops require offline fallback (CR-01).
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- DASHBOARD BODY -->
+    <div class="p-5 sm:p-6 space-y-5 bg-slate-50/60">
+
+      <!-- 2. FOUR KPI TILES (TOP ROW) -->
+      <section aria-label="Key Quality and Governance KPIs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+
+          <!-- KPI 1 -->
+          <div class="bg-white rounded-xl border border-slate-200 border-t-4 border-t-emerald-500 p-4 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">1. Trigger Accuracy</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                GREEN
+              </span>
+            </div>
+            <div class="my-2">
+              <div class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">100%</div>
+              <p class="text-[11px] font-medium text-slate-500 mt-0.5">Bench &amp; Alpha threshold cycles</p>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+              <span class="text-slate-500">Target:</span>
+              <span class="font-semibold text-slate-700">100% within thresholds</span>
+            </div>
+          </div>
+
+          <!-- KPI 2 -->
+          <div class="bg-white rounded-xl border border-slate-200 border-t-4 border-t-emerald-500 p-4 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Telemetry Latency</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                GREEN
+              </span>
+            </div>
+            <div class="my-2">
+              <div id="kpi2Value" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">3.8 sec</div>
+              <p class="text-[11px] font-medium text-slate-500 mt-0.5">Sensor-to-dashboard sync</p>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+              <span class="text-slate-500">Target:</span>
+              <span class="font-semibold text-slate-700">&lt; 5s normal / &lt; 10s fallback</span>
+            </div>
+          </div>
+
+          <!-- KPI 3 -->
+          <div class="bg-white rounded-xl border border-slate-200 border-t-4 border-t-emerald-500 p-4 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">3. Field Node Uptime</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                GREEN
+              </span>
+            </div>
+            <div class="my-2">
+              <div id="kpi3Value" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">96.5%</div>
+              <p class="text-[11px] font-medium text-slate-500 mt-0.5">PostgreSQL heartbeat continuity</p>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+              <span class="text-slate-500">Target:</span>
+              <span class="font-semibold text-slate-700">&ge; 95.0% uptime</span>
+            </div>
+          </div>
+
+          <!-- KPI 4 -->
+          <div id="kpi4Card" class="bg-white rounded-xl border border-slate-200 border-t-4 border-t-amber-500 p-4 shadow-xs flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">4. Open Critical/High Defects</span>
+              <span id="kpi4Pill" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
+                AMBER
+              </span>
+            </div>
+            <div class="my-2">
+              <div id="kpi4Value" class="text-2xl sm:text-3xl font-extrabold text-amber-700 tracking-tight">1 High</div>
+              <p id="kpi4Sub" class="text-[11px] font-medium text-slate-600 mt-0.5">Rural 4G drop (Mitigated by CR-01)</p>
+            </div>
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+              <span class="text-slate-500">Target:</span>
+              <span class="font-semibold text-slate-700">0 critical/high at gate</span>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- 3. TWO CHARTS SIDE-BY-SIDE -->
+      <section aria-label="Quality and Governance Charts" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- Chart 1: Cost of Quality Breakdown (5 columns) -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Cost of Quality (COQ) Breakdown</h2>
+              <p class="text-[11px] text-slate-500">Conformance (67.3%) vs. Nonconformance (32.7%)</p>
+            </div>
+            <span id="coqTotal" class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-xs font-extrabold text-slate-800">
+              Total: ₱107,000.00
+            </span>
+          </div>
+
+          <div class="relative h-52 w-full my-1">
+            <canvas id="coqChart"></canvas>
+          </div>
+
+          <!-- Compact Numerical Legend Table -->
+          <div class="grid grid-cols-2 gap-1.5 pt-2.5 border-t border-slate-100 text-[11px]">
+            <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1 rounded-md">
+              <span class="flex items-center gap-1.5 font-medium text-slate-700">
+                <span class="w-2.5 h-2.5 rounded-xs bg-blue-600"></span>Prevention
+              </span>
+              <span id="coqPreventionValue" class="font-bold text-slate-900">₱28,000</span>
+            </div>
+            <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1 rounded-md">
+              <span class="flex items-center gap-1.5 font-medium text-slate-700">
+                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></span>Appraisal
+              </span>
+              <span id="coqAppraisalValue" class="font-bold text-slate-900">₱44,000</span>
+            </div>
+            <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1 rounded-md">
+              <span class="flex items-center gap-1.5 font-medium text-slate-700">
+                <span class="w-2.5 h-2.5 rounded-xs bg-amber-500"></span>Internal Failure
+              </span>
+              <span id="coqInternalValue" class="font-bold text-slate-900">₱10,000</span>
+            </div>
+            <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1 rounded-md">
+              <span class="flex items-center gap-1.5 font-medium text-slate-700">
+                <span class="w-2.5 h-2.5 rounded-xs bg-rose-500"></span>External Failure
+              </span>
+              <span id="coqExternalValue" class="font-bold text-slate-900">₱25,000</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chart 2: Leading & Lagging QA Indicators (7 columns) -->
+        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Leading &amp; Lagging QA Indicators (Target vs. Actual)</h2>
+              <p class="text-[11px] text-slate-500">Governance gate readiness &amp; process compliance percentages</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-semibold">
+              <span class="flex items-center gap-1 text-slate-500">
+                <span class="w-2.5 h-2.5 rounded-xs bg-slate-300 inline-block"></span>Target
+              </span>
+              <span class="flex items-center gap-1 text-emerald-700">
+                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span>Actual
+              </span>
+            </div>
+          </div>
+
+          <div class="relative h-56 w-full my-1">
+            <canvas id="qaIndicatorsChart"></canvas>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+            <span><strong class="text-slate-800">Leading:</strong> Pre-gate reviews (100%), Farmer orientation (15/15), Weekly QA checks (95%)</span>
+            <span><strong class="text-slate-800">Lagging:</strong> Gate defect-free readiness (<span id="gateReadinessNote" class="font-bold text-amber-700">88% — 1 open High</span>)</span>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- 4. SHEET OWNERS & ACTIVE CHANGE LOG (2-COLUMN GRID) -->
+      <section aria-label="Sheet Owners and Change Log Summary" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- Left Table: Workbook Sheet Owners (5 columns) -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+          <div class="px-4 py-2.5 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Workbook Sheet Owners (Lab A)</h2>
+            <span class="text-[11px] font-semibold text-slate-500">5 Tabs</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold text-slate-600">
+                  <th class="py-2 px-3">Sheet / Tab Name</th>
+                  <th class="py-2 px-3">Assigned Owner</th>
+                  <th class="py-2 px-3">Role</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-[11.5px]">
+                <tr>
+                  <td class="py-2 px-3 font-semibold text-slate-900">1. Governance Dashboard</td>
+                  <td class="py-2 px-3 font-medium text-slate-800">Jeneth D. Ardita</td>
+                  <td class="py-2 px-3 text-slate-500">Project Manager</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-3 font-semibold text-slate-900">2. Quality Metrics (ISO 25010)</td>
+                  <td class="py-2 px-3 font-medium text-slate-800">James Louie R. Apit</td>
+                  <td class="py-2 px-3 text-slate-500">Project Leader</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-3 font-semibold text-slate-900">3. QA Audit &amp; Test Matrix</td>
+                  <td class="py-2 px-3 font-medium text-slate-800">Webster L. Calonia</td>
+                  <td class="py-2 px-3 text-slate-500">Field Eng. / QA Lead</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-3 font-semibold text-slate-900">4. Defect &amp; Change Log</td>
+                  <td class="py-2 px-3 font-medium text-slate-800">Xyll Anne M. Lagare</td>
+                  <td class="py-2 px-3 text-slate-500">Admin &amp; Doc Asst.</td>
+                </tr>
+                <tr>
+                  <td class="py-2 px-3 font-semibold text-slate-900">5. Field &amp; Farmer UAT Log</td>
+                  <td class="py-2 px-3 font-medium text-slate-800">Steward C. Tabita</td>
+                  <td class="py-2 px-3 text-slate-500">Agri Field Coord.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Right Table: Active Change Control Log Summary (7 columns) -->
+        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+          <div class="px-4 py-2.5 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Governance Change Control Log (CR-xx)</h2>
+            <span class="text-[11px] font-semibold text-slate-500">ISO/IEC 25010 &amp; Scope Controls</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold text-slate-600">
+                  <th class="py-2 px-3 w-16">ID</th>
+                  <th class="py-2 px-3">Change Description</th>
+                  <th class="py-2 px-3">Baseline Impact</th>
+                  <th class="py-2 px-3 w-28">Status</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-[11.5px]">
+                <tr>
+                  <td class="py-2.5 px-3 font-extrabold text-slate-900 align-top">CR-01<br><span class="text-[10px] font-normal text-slate-400">Oct 2026</span></td>
+                  <td class="py-2.5 px-3 text-slate-800 align-top">
+                    <span class="font-semibold">Add local microcontroller offline moisture fallback rules</span> &amp; batch-sync caching for rural 4G signal drops.
+                  </td>
+                  <td class="py-2.5 px-3 text-slate-600 align-top">
+                    Schedule (+2d float), Quality (+reliability), Risk (&minus;downtime)
+                  </td>
+                  <td class="py-2.5 px-3 align-top">
+                    <span id="cr01StatusBadge" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                      Implementing
+                    </span>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 px-3 font-extrabold text-slate-900 align-top">CR-02<br><span class="text-[10px] font-normal text-slate-400">Nov 2026</span></td>
+                  <td class="py-2.5 px-3 text-slate-800 align-top">
+                    <span class="font-semibold">Restrict open-ended TAM usability survey strictly to the 15 pilot farmers</span> (exclude LGU staff per RA 10173 &amp; bias control).
+                  </td>
+                  <td class="py-2.5 px-3 text-slate-600 align-top">
+                    Scope (tighter sample), Quality (+data validity)
+                  </td>
+                  <td class="py-2.5 px-3 align-top">
+                    <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      Implemented
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- 5. DECISION REQUEST BANNER UNDER THE DASHBOARD -->
+      <section aria-label="Governance Decision Request" id="decisionBanner" class="bg-amber-50 border-2 border-amber-400/80 rounded-xl p-4 shadow-xs">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="drTag" class="px-2.5 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-extrabold uppercase tracking-wider">
+                Decision Request Under Dashboard • DR-01 (Pending Gate Sign-Off)
+              </span>
+              <span class="text-xs font-bold text-amber-900">
+                Due: November 18, 2026
+              </span>
+            </div>
+            <p id="drBodyText" class="text-xs sm:text-[13px] text-slate-900 leading-relaxed">
+              <strong class="font-bold">Action Requested:</strong> Authorize <strong>CR-01</strong> firmware update to flash local microcontroller offline moisture-threshold fallback rules and batch-sync caching onto all field nodes to prevent irrigation delays during Brgy. Poblacion I rural 4G signal drops.
+              <span class="text-slate-700 block sm:inline mt-1 sm:mt-0">
+                <strong>Impact:</strong> +2 days within Q2 float; ₱0 additional budget; maintains &ge;95% uptime.
+              </span>
+            </p>
+          </div>
+
+          <div class="shrink-0 bg-white/90 border border-amber-200 rounded-lg px-3.5 py-2 text-xs">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Decision Owners</span>
+            <span class="font-bold text-slate-900 block">Jeneth D. Ardita (PM)</span>
+            <span class="font-semibold text-slate-700 block">James Louie R. Apit (Leader)</span>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
