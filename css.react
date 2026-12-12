@@ -1,0 +1,385 @@
+ <script>
+    // Store chart instances globally for period toggling
+    let coqChartInstance = null;
+    let qaChartInstance = null;
+
+    const DASHBOARD_STORAGE_KEY = 'reactDashboardDataV1';
+    const defaultDashboardData = {
+      q2w4: {
+        timestamp: 'Last Updated: November 16, 2026 | 2:30 PM PST',
+        rag: 'amber',
+        ragLabel: 'AMBER — AT RISK (RECOVERABLE)',
+        ragReason: 'Hardware & PostgreSQL on track; rural 4G signal drops require offline fallback (CR-01).',
+        latency: '3.8 sec',
+        uptime: '96.5%',
+        defects: '1 High',
+        defectDetail: 'Rural 4G drop (Mitigated by CR-01)',
+        coq: [28000, 44000, 10000, 25000],
+        qa: [100, 100, 95, 88],
+        gateReadiness: '88% — 1 open High',
+        decisionTitle: 'Decision Request Under Dashboard • DR-01 (Pending Gate Sign-Off)',
+        decisionDue: 'November 18, 2026',
+        decisionText: 'Action Requested: Authorize CR-01 firmware update to flash local microcontroller offline moisture-threshold fallback rules and batch-sync caching onto all field nodes to prevent irrigation delays during Brgy. Poblacion I rural 4G signal drops. Impact: +2 days within Q2 float; ₱0 additional budget; maintains ≥95% uptime.'
+      },
+      q3w2: {
+        timestamp: 'Last Updated: January 15, 2027 | 4:00 PM PST',
+        rag: 'green',
+        ragLabel: 'GREEN — ON TRACK',
+        ragReason: 'Offline fallback (CR-01) deployed; all 15 pilot plots active with ≥95% uptime.',
+        latency: '3.8 sec',
+        uptime: '96.5%',
+        defects: '0 Open',
+        defectDetail: 'All critical/high bugs closed',
+        coq: [28000, 44000, 10000, 25000],
+        qa: [100, 100, 95, 100],
+        gateReadiness: '100% — 0 open High',
+        decisionTitle: 'Decision Request Under Dashboard • DR-02 (Q3 Mid-Trial Gate)',
+        decisionDue: 'January 15, 2027',
+        decisionText: 'Action Requested: Approve Q3 mid-cropping field demo schedule with LGU RTR Municipal Agriculturist & PhilRice to validate comparative water-savings logs across all 15 pilot plots. Impact: On schedule; ₱0 variance; supports Opportunity R13 co-funding.'
+      }
+    };
+
+    let dashboardData = loadDashboardData();
+    let activePeriod = 'q2w4';
+
+    function loadDashboardData() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(DASHBOARD_STORAGE_KEY));
+        if (saved) {
+          return {
+            q2w4: { ...defaultDashboardData.q2w4, ...saved.q2w4, coq: saved.q2w4?.coq || defaultDashboardData.q2w4.coq, qa: saved.q2w4?.qa || defaultDashboardData.q2w4.qa },
+            q3w2: { ...defaultDashboardData.q3w2, ...saved.q3w2, coq: saved.q3w2?.coq || defaultDashboardData.q3w2.coq, qa: saved.q3w2?.qa || defaultDashboardData.q3w2.qa }
+          };
+        }
+      } catch (err) {
+        console.warn('Could not load saved dashboard data:', err);
+      }
+      return JSON.parse(JSON.stringify(defaultDashboardData));
+    }
+
+    // Initialize Charts after window load
+    window.onload = function () {
+      try {
+        initCharts();
+        switchPeriod(document.getElementById('periodSelect').value);
+      } catch (err) {
+        console.error("Dashboard chart initialization error:", err);
+      }
+    };
+
+    function initCharts() {
+      // 1. Cost of Quality (COQ) Doughnut/Bar Chart
+      const coqCtx = document.getElementById('coqChart').getContext('2d');
+      coqChartInstance = new Chart(coqCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Prevention', 'Appraisal', 'Internal Failure', 'External Failure'],
+          datasets: [{
+            label: 'Estimated Cost (₱)',
+            data: dashboardData[activePeriod].coq,
+            backgroundColor: [
+              '#2563eb', // Blue - Prevention
+              '#10b981', // Emerald - Appraisal
+              '#f59e0b', // Amber - Internal Failure
+              '#f43f5e'  // Rose - External Failure
+            ],
+            borderRadius: 6,
+            barPercentage: 0.58
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function (ctx) {
+                  const val = ctx.parsed.y || 0;
+                  const pct = ((val / 107000) * 100).toFixed(1);
+                  return ` ₱${val.toLocaleString()} (${pct}%)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { font: { family: 'Inter', size: 11, weight: '600' }, color: '#334155' }
+            },
+            y: {
+              beginAtZero: true,
+              max: 50000,
+              grid: { color: '#f1f5f9' },
+              ticks: {
+                font: { family: 'Inter', size: 10 },
+                color: '#64748b',
+                callback: (v) => '₱' + (v / 1000) + 'k'
+              }
+            }
+          }
+        }
+      });
+
+      // 2. Leading & Lagging QA Indicators Grouped Horizontal Bar Chart
+      const qaCtx = document.getElementById('qaIndicatorsChart').getContext('2d');
+      qaChartInstance = new Chart(qaCtx, {
+        type: 'bar',
+        data: {
+          labels: [
+            'Pre-Gate Deliverables Reviewed',
+            'Pilot Farmers Briefed (15/15)',
+            'Weekly QA Check-ins On-Time',
+            'Gate Defect-Free Readiness'
+          ],
+          datasets: [
+            {
+              label: 'Target (%)',
+              data: [100, 100, 95, 100],
+              backgroundColor: '#cbd5e1',
+              borderRadius: 5,
+              barPercentage: 0.7,
+              categoryPercentage: 0.72
+            },
+            {
+              label: 'Actual (%)',
+              data: dashboardData[activePeriod].qa,
+              backgroundColor: ['#059669', '#059669', '#059669', '#d97706'],
+              borderRadius: 5,
+              barPercentage: 0.7,
+              categoryPercentage: 0.72
+            }
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.x}%`
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              max: 105,
+              grid: { color: '#f1f5f9' },
+              ticks: {
+                font: { family: 'Inter', size: 10 },
+                color: '#64748b',
+                callback: (v) => v <= 100 ? v + '%' : ''
+              }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { font: { family: 'Inter', size: 11, weight: '600' }, color: '#1e293b' }
+            }
+          }
+        }
+      });
+    }
+
+    // Switch between Q2 Week 4 (Amber - default matching Task 4/Task 2 CR-01) and Q3 Week 2 (Green)
+    function switchPeriod(period) {
+      activePeriod = period;
+      applyDashboardData();
+      if (coqChartInstance) {
+        coqChartInstance.data.datasets[0].data = dashboardData[period].coq;
+        coqChartInstance.update();
+      }
+      if (qaChartInstance) {
+        qaChartInstance.data.datasets[1].data = dashboardData[period].qa;
+        qaChartInstance.data.datasets[1].backgroundColor = dashboardData[period].qa.map((value, index) =>
+          index === 3 && value < 100 ? '#d97706' : '#059669'
+        );
+        qaChartInstance.update();
+      }
+    }
+
+    function applyDashboardData() {
+      const data = dashboardData[activePeriod];
+      document.getElementById('timestampDisplay').textContent = data.timestamp;
+      document.getElementById('overallRagLabel').textContent = data.ragLabel;
+      document.getElementById('overallRagReason').textContent = data.ragReason;
+      document.getElementById('kpi2Value').textContent = data.latency;
+      document.getElementById('kpi3Value').textContent = data.uptime;
+      document.getElementById('kpi4Value').textContent = data.defects;
+      document.getElementById('kpi4Sub').textContent = data.defectDetail;
+      document.getElementById('gateReadinessNote').textContent = data.gateReadiness;
+
+      const styles = {
+        green: {
+          badge: 'inline-flex items-center gap-2.5 bg-emerald-500/15 border border-emerald-400/50 rounded-xl px-3.5 py-2',
+          dot: 'w-3.5 h-3.5 rounded-full bg-emerald-400 ring-4 ring-emerald-400/25 shrink-0',
+          label: 'text-xs font-extrabold text-emerald-300 tracking-wide',
+          card: 'bg-white rounded-xl border border-slate-200 border-t-4 border-t-emerald-500 p-4 shadow-xs flex flex-col justify-between',
+          pill: 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200',
+          value: 'text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight',
+          banner: 'bg-emerald-50 border-2 border-emerald-400/80 rounded-xl p-4 shadow-xs',
+          tag: 'px-2.5 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-extrabold uppercase tracking-wider'
+        },
+        amber: {
+          badge: 'inline-flex items-center gap-2.5 bg-amber-500/15 border border-amber-400/50 rounded-xl px-3.5 py-2',
+          dot: 'w-3.5 h-3.5 rounded-full bg-amber-400 ring-4 ring-amber-400/25 shrink-0',
+          label: 'text-xs font-extrabold text-amber-300 tracking-wide',
+          card: 'bg-white rounded-xl border border-slate-200 border-t-4 border-t-amber-500 p-4 shadow-xs flex flex-col justify-between',
+          pill: 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300',
+          value: 'text-2xl sm:text-3xl font-extrabold text-amber-700 tracking-tight',
+          banner: 'bg-amber-50 border-2 border-amber-400/80 rounded-xl p-4 shadow-xs',
+          tag: 'px-2.5 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-extrabold uppercase tracking-wider'
+        },
+        red: {
+          badge: 'inline-flex items-center gap-2.5 bg-rose-500/15 border border-rose-400/50 rounded-xl px-3.5 py-2',
+          dot: 'w-3.5 h-3.5 rounded-full bg-rose-400 ring-4 ring-rose-400/25 shrink-0',
+          label: 'text-xs font-extrabold text-rose-300 tracking-wide',
+          card: 'bg-white rounded-xl border border-slate-200 border-t-4 border-t-rose-500 p-4 shadow-xs flex flex-col justify-between',
+          pill: 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300',
+          value: 'text-2xl sm:text-3xl font-extrabold text-rose-700 tracking-tight',
+          banner: 'bg-rose-50 border-2 border-rose-400/80 rounded-xl p-4 shadow-xs',
+          tag: 'px-2.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wider'
+        }
+      };
+      const style = styles[data.rag] || styles.amber;
+      document.getElementById('overallRagBadge').className = style.badge;
+      document.getElementById('overallRagDot').className = style.dot;
+      document.getElementById('overallRagLabel').className = style.label;
+      document.getElementById('kpi4Card').className = style.card;
+      document.getElementById('kpi4Pill').className = style.pill;
+      document.getElementById('kpi4Pill').textContent = data.rag.toUpperCase();
+      document.getElementById('kpi4Value').className = style.value;
+      document.getElementById('gateReadinessNote').className = data.rag === 'green' ? 'font-bold text-emerald-700' : data.rag === 'red' ? 'font-bold text-rose-700' : 'font-bold text-amber-700';
+      document.getElementById('decisionBanner').className = style.banner;
+      document.getElementById('drTag').className = style.tag;
+      document.getElementById('drTag').textContent = data.decisionTitle;
+      document.getElementById('drBodyText').textContent = data.decisionText;
+
+      const coqTotal = data.coq.reduce((sum, value) => sum + Number(value || 0), 0);
+      document.getElementById('coqTotal').textContent = `Total: ₱${coqTotal.toLocaleString()}.00`;
+      ['coqPreventionValue', 'coqAppraisalValue', 'coqInternalValue', 'coqExternalValue'].forEach((id, index) => {
+        document.getElementById(id).textContent = `₱${Number(data.coq[index] || 0).toLocaleString()}`;
+      });
+
+      const dueElement = document.getElementById('drTag').nextElementSibling;
+      if (dueElement) dueElement.textContent = `Due: ${data.decisionDue}`;
+    }
+
+    function openEditPanel() {
+      document.getElementById('editPanel').classList.remove('hidden');
+      document.getElementById('editPeriod').value = activePeriod;
+      fillEditPanel(activePeriod);
+    }
+
+    function closeEditPanel() {
+      document.getElementById('editPanel').classList.add('hidden');
+    }
+
+    function fillEditPanel(period) {
+      const data = dashboardData[period];
+      document.getElementById('editTimestamp').value = data.timestamp;
+      document.getElementById('editRag').value = data.rag;
+      document.getElementById('editRagLabel').value = data.ragLabel;
+      document.getElementById('editRagReason').value = data.ragReason;
+      document.getElementById('editLatency').value = data.latency;
+      document.getElementById('editUptime').value = data.uptime;
+      document.getElementById('editDefects').value = data.defects;
+      document.getElementById('editDefectDetail').value = data.defectDetail;
+      document.getElementById('editCoqPrevention').value = data.coq[0];
+      document.getElementById('editCoqAppraisal').value = data.coq[1];
+      document.getElementById('editCoqInternal').value = data.coq[2];
+      document.getElementById('editCoqExternal').value = data.coq[3];
+      document.getElementById('editQaReviews').value = data.qa[0];
+      document.getElementById('editQaFarmers').value = data.qa[1];
+      document.getElementById('editQaCheckins').value = data.qa[2];
+      document.getElementById('editQaGate').value = data.qa[3];
+      document.getElementById('editDecisionTitle').value = data.decisionTitle;
+      document.getElementById('editDecisionDue').value = data.decisionDue;
+      document.getElementById('editDecisionText').value = data.decisionText;
+    }
+
+    document.addEventListener('change', function (event) {
+      if (event.target.id === 'editPeriod') {
+        fillEditPanel(event.target.value);
+      }
+    });
+
+    function saveDashboardChanges(event) {
+      event.preventDefault();
+      const period = document.getElementById('editPeriod').value;
+      const gateValue = Number(document.getElementById('editQaGate').value);
+      dashboardData[period] = {
+        timestamp: document.getElementById('editTimestamp').value,
+        rag: document.getElementById('editRag').value,
+        ragLabel: document.getElementById('editRagLabel').value,
+        ragReason: document.getElementById('editRagReason').value,
+        latency: document.getElementById('editLatency').value,
+        uptime: document.getElementById('editUptime').value,
+        defects: document.getElementById('editDefects').value,
+        defectDetail: document.getElementById('editDefectDetail').value,
+        coq: [
+          Number(document.getElementById('editCoqPrevention').value),
+          Number(document.getElementById('editCoqAppraisal').value),
+          Number(document.getElementById('editCoqInternal').value),
+          Number(document.getElementById('editCoqExternal').value)
+        ],
+        qa: [
+          Number(document.getElementById('editQaReviews').value),
+          Number(document.getElementById('editQaFarmers').value),
+          Number(document.getElementById('editQaCheckins').value),
+          gateValue
+        ],
+        gateReadiness: `${gateValue}% — ${document.getElementById('editDefects').value.toLowerCase().includes('0') ? '0 open High' : document.getElementById('editDefects').value}`,
+        decisionTitle: document.getElementById('editDecisionTitle').value,
+        decisionDue: document.getElementById('editDecisionDue').value,
+        decisionText: document.getElementById('editDecisionText').value
+      };
+
+      localStorage.setItem(DASHBOARD_STORAGE_KEY, JSON.stringify(dashboardData));
+      document.getElementById('periodSelect').value = period;
+      switchPeriod(period);
+      closeEditPanel();
+    }
+
+    function resetDashboardData() {
+      if (!window.confirm('Reset both dashboard periods to their original values?')) return;
+      localStorage.removeItem(DASHBOARD_STORAGE_KEY);
+      dashboardData = JSON.parse(JSON.stringify(defaultDashboardData));
+      document.getElementById('editPeriod').value = activePeriod;
+      fillEditPanel(activePeriod);
+      switchPeriod(activePeriod);
+    }
+
+    // Toggle clean Screenshot Mode (hides top toolbar)
+    function toggleScreenshotMode() {
+      const body = document.body;
+      const exitHint = document.getElementById('exitScreenshotHint');
+      body.classList.toggle('screenshot-active');
+      exitHint.classList.toggle('hidden');
+    }
+
+    // Copy Decision Request text using execCommand fallback for iframe compatibility
+    function copyDecisionText() {
+      const data = dashboardData[activePeriod];
+      const textToCopy = `${data.decisionTitle}: ${data.decisionText} Decision Owners: Jeneth D. Ardita (PM) & James Louie R. Apit (Project Leader) — Due: ${data.decisionDue}.`;
+      const tempInput = document.createElement('textarea');
+      tempInput.value = textToCopy;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        const label = document.getElementById('copyBtnLabel');
+        label.textContent = 'Copied!';
+        setTimeout(() => {
+          label.textContent = 'Copy Decision Request';
+        }, 2000);
+      } catch (e) {
+        console.error('Copy failed:', e);
+      }
+      document.body.removeChild(tempInput);
+    }
+  </script>
+</body>
+</html>
